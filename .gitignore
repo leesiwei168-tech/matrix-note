@@ -13,10 +13,10 @@ dist-ssr
 *.local
 .env
 .env.*
-!.env.production
 api.env
 MatrixNote.exe
 release/
+手机局域网预览.bat
 
 # Editor directories and files
 .vscode/*

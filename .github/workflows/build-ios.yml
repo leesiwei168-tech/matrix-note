@@ -1,0 +1,65 @@
+name: 2 - Build iOS IPA
+
+on:
+  push:
+    branches: ['main', 'master']
+  workflow_dispatch:
+
+jobs:
+  build-ios-ipa:
+    name: Build iOS (.ipa) on Apple Silicon macOS
+    runs-on: macos-26
+    env:
+      CAPACITOR_TELEMETRY: 'false'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Build Web Bundle & Copy to iOS
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          npm ci
+          npm run build
+          npx cap sync ios
+
+      - name: Compile Xcode iOS Release App & Package .ipa
+        run: |
+          xcodebuild -resolvePackageDependencies \
+            -project ios/App/App.xcodeproj \
+            -scheme App
+
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath ios/build \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            build
+
+          mkdir -p ios/ipa_stage/Payload
+          cp -R ios/build/Build/Products/Release-iphoneos/App.app ios/ipa_stage/Payload/App.app
+          cd ios/ipa_stage
+          zip -qry ../../MatrixNote-iOS.ipa Payload
+          ls -lh ../../MatrixNote-iOS.ipa
+
+      - name: Upload iOS IPA Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: MatrixNote-iOS-IPA
+          path: MatrixNote-iOS.ipa
+          if-no-files-found: error
