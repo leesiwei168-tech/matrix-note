@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#ffffff" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Matrix Note" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-180.png" />
+  <title>日程四象限 · Matrix Note</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script type="module" src="/src/main.js"></script>
+</head>
+<body data-mobile-tab="matrix" class="min-h-screen flex flex-col">
+
+  <!-- ==================== FULL BOARD VIEW ==================== -->
+  <div id="fullBoardView" class="flex-1 flex flex-col w-full pb-24 lg:pb-8">
+
+    <!-- Top Header Bar -->
+    <header class="safe-top-header w-full border-b-[1.5px] border-[#1e293b] bg-white/90 backdrop-blur-sm sticky top-0 z-30">
+      <div class="max-w-[1440px] mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <!-- Left Controls -->
+        <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+          <button
+            id="btnToggleMini"
+            type="button"
+            class="neo-btn hidden sm:flex px-2.5 sm:px-3 py-1.5 rounded-sm text-xs font-bold items-center gap-1.5"
+            title="全局快捷键 Alt + M"
+          >
+            <span>📌</span>
+            <span>收起为便利贴</span>
+            <span class="hidden xl:inline text-[11px] font-mono text-slate-400">(Alt+M)</span>
+          </button>
+
+          <button
+            id="btnOpenSummaryHistory"
+            type="button"
+            class="neo-btn px-2.5 sm:px-3 py-1.5 rounded-sm text-xs font-bold flex items-center gap-1"
+            title="查看所有历史每日总结归档"
+          >
+            <span>📖</span>
+            <span class="hidden sm:inline">每日总结</span>
+            <span class="sm:hidden">归档</span>
+            <span id="headerSummaryCount" class="px-1.5 py-0.2 text-[10px] font-mono font-extrabold bg-sky-100 text-[#3b82f6] rounded-sm">0</span>
+          </button>
+
+          <button
+            id="btnReminderPanel"
+            type="button"
+            class="neo-btn px-2.5 sm:px-3 py-1.5 rounded-sm text-xs font-bold flex items-center gap-1"
+          >
+            <span>🔔</span>
+            <span class="hidden sm:inline">提醒与音效</span>
+            <span id="notifDot" class="w-2 h-2 rounded-full bg-emerald-500 inline-block" title="系统通知状态"></span>
+          </button>
+
+          <button
+            id="btnOpenSettings"
+            type="button"
+            class="neo-btn px-2.5 sm:px-3 py-1.5 rounded-sm text-xs font-bold flex items-center gap-1"
+          >
+            <span>💾</span>
+            <span class="hidden sm:inline">存储与同步</span>
+            <span id="syncStatusDot" class="w-2 h-2 rounded-full bg-slate-300 inline-block" title="当前存储状态"></span>
+          </button>
+
+          <button
+            id="btnAuthStatus"
+            type="button"
+            class="neo-btn px-2.5 sm:px-3 py-1.5 rounded-sm text-xs font-bold flex items-center gap-1"
+            title="Supabase 邮箱云账号与实时双向同步"
+          >
+            <span>☁️</span>
+            <span id="authHeaderLabel" class="max-w-[95px] sm:max-w-[115px] truncate">登录云同步</span>
+            <span id="authHeaderDot" class="w-2 h-2 rounded-full bg-slate-300 inline-block"></span>
+          </button>
+        </div>
+
+        <!-- Center Framed Title (Hidden on tiny phone header to keep single-row compact) -->
+        <div class="hidden md:block neo-box-sm px-4 py-1.5 rounded-sm">
+          <h1 class="text-sm sm:text-base font-extrabold tracking-wide text-[#1e293b] whitespace-nowrap">
+            日程四象限 · Matrix Note
+          </h1>
+        </div>
+
+        <!-- Right Live Clock & Date -->
+        <div class="flex items-center gap-2 text-right ml-auto md:ml-0">
+          <div class="px-2.5 sm:px-3 py-1 bg-white border-[1.5px] border-[#1e293b] rounded-sm flex items-center gap-1.5 sm:gap-2">
+            <span id="liveClock" class="font-mono text-xs sm:text-base font-extrabold text-[#1e293b] tracking-wider">00:00:00</span>
+            <span class="hidden sm:inline text-slate-300">|</span>
+            <span id="liveDate" class="hidden sm:inline font-mono text-xs font-bold text-slate-600">YYYY/MM/DD</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace (Responsive on Mobile, Locked Wide Console on Desktop lg:) -->
+    <div class="w-full lg:overflow-x-auto thin-scroll flex-1">
+      <div class="w-full lg:min-w-[960px] max-w-[1440px] mx-auto px-3 sm:px-5 pt-3 sm:pt-4 space-y-4 sm:space-y-5">
+
+        <!-- ==================== MULTI-DATE PLANNING NAVIGATION BAR ==================== -->
+        <div class="neo-box-sm rounded-sm px-3 py-2.5 bg-white flex flex-wrap items-center justify-between gap-2.5">
+          <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+            <span class="hidden sm:flex text-xs font-extrabold text-[#1e293b] items-center gap-1">
+              <span>📅</span>
+              <span>规划日期：</span>
+            </span>
+
+            <button
+              type="button"
+              onclick="shiftActiveDate(-1)"
+              class="px-2 py-1 text-xs font-extrabold bg-slate-50 border border-[#1e293b] rounded-sm hover:bg-sky-50 transition"
+              title="前一天"
+            >◀</button>
+
+            <div class="flex items-center gap-1.5 px-2 py-1 bg-sky-50/70 border-[1.5px] border-[#1e293b] rounded-sm">
+              <input
+                id="activeDatePicker"
+                type="date"
+                onchange="setActiveDate(this.value)"
+                class="text-xs font-mono font-extrabold text-[#1e293b] bg-transparent focus:outline-none cursor-pointer"
+              />
+              <span id="activeDateHumanBadge" class="px-1.5 py-0.5 text-[11px] font-extrabold bg-[#3b82f6] text-white rounded-sm whitespace-nowrap">
+                今天 · 周二
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onclick="shiftActiveDate(1)"
+              class="px-2 py-1 text-xs font-extrabold bg-slate-50 border border-[#1e293b] rounded-sm hover:bg-sky-50 transition"
+              title="后一天"
+            >▶</button>
+
+            <!-- Quick Date Jump Chips -->
+            <div class="flex items-center gap-1">
+              <button
+                id="btnQuickToday"
+                type="button"
+                onclick="jumpRelativeDay(0)"
+                class="px-2 sm:px-2.5 py-1 text-xs font-extrabold border border-[#1e293b] rounded-sm transition"
+              >今天</button>
+              <button
+                id="btnQuickTomorrow"
+                type="button"
+                onclick="jumpRelativeDay(1)"
+                class="px-2 sm:px-2.5 py-1 text-xs font-bold border border-[#1e293b] rounded-sm transition"
+              >明天</button>
+              <button
+                id="btnQuickDayAfter"
+                type="button"
+                onclick="jumpRelativeDay(2)"
+                class="px-2 sm:px-2.5 py-1 text-xs font-bold border border-[#1e293b] rounded-sm transition"
+              >后天</button>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 flex-wrap w-full sm:w-auto justify-between sm:justify-end">
+            <button
+              id="btnRolloverOverdue"
+              type="button"
+              onclick="rolloverOverdueTasksToToday()"
+              class="hidden px-2.5 py-1 text-xs font-extrabold bg-amber-50 text-amber-800 border border-amber-400 rounded-sm hover:bg-amber-100 transition"
+            >⏳ 顺延历史未完成到今天</button>
+
+            <span id="activeDateStatsText" class="text-[11px] sm:text-xs font-bold text-slate-500"></span>
+
+            <button
+              type="button"
+              onclick="scrollToDailySummary()"
+              class="hidden lg:inline-block px-2.5 py-1 text-xs font-extrabold bg-slate-100 text-[#1e293b] border border-[#1e293b] rounded-sm hover:bg-sky-50 transition"
+            >📝 填写当日总结 ↓</button>
+          </div>
+        </div>
+
+        <!-- ==================== TIMELINE + INBOX + 4-QUADRANT MATRIX ==================== -->
+        <main class="pt-1 lg:pt-2 flex flex-col lg:flex-row gap-5 lg:gap-6 items-stretch">
+
+          <!-- Left Sidebar (Desktop 272px, Full-Width Tab on Mobile): Timeline + Draft Inbox -->
+          <aside id="panelTimelineInbox" class="w-full lg:w-[272px] flex-shrink-0 flex flex-col pt-3 lg:pt-0">
+            <div class="neo-box rounded-sm relative pt-7 pb-4 px-3.5 flex-1 flex flex-col lg:min-h-[610px]">
+              <!-- Floating Section Title -->
+              <div class="absolute -top-4 left-1/2 -translate-x-1/2 neo-box-sm px-4 py-1 rounded-sm whitespace-nowrap">
+                <span id="timelineBoxTitle" class="text-sm font-extrabold tracking-wide text-[#1e293b]">今日时间轴</span>
+              </div>
+
+              <!-- Timeline Header & Add Button -->
+              <div class="flex items-center justify-between mb-2.5 pb-2 border-b border-slate-200">
+                <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Fixed Schedule</span>
+                <button
+                  type="button"
+                  onclick="openDetailModal('timeline', null)"
+                  class="px-2.5 py-1 lg:py-0.5 text-[11px] font-extrabold bg-sky-50 text-[#3b82f6] border border-[#1e293b] rounded-sm hover:bg-sky-100 transition"
+                >+ 添加日程</button>
+              </div>
+
+              <!-- Timeline List -->
+              <div id="timelineList" class="space-y-2 overflow-y-auto thin-scroll pr-0.5 max-h-[295px]">
+                <!-- Rendered by JS -->
+              </div>
+
+              <!-- Divider -->
+              <div class="my-4 border-t-[1.5px] border-dashed border-slate-300"></div>
+
+              <!-- Bottom Section: Draft Inbox -->
+              <div class="flex-1 flex flex-col min-h-[195px]">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-xs font-extrabold text-[#1e293b] flex items-center gap-1">
+                    <span>📥</span> 待整理草稿箱
+                  </span>
+                  <span class="text-[10px] font-semibold text-[#3b82f6]">可拖拽或点 Q1~Q4 排期</span>
+                </div>
+
+                <!-- Quick-Add Draft Input -->
+                <form id="draftQuickForm" class="flex gap-1.5 mb-2.5">
+                  <input
+                    id="draftQuickInput"
+                    type="text"
+                    placeholder="快速记想法，随时排入任意日期..."
+                    class="flex-1 min-w-0 px-2.5 py-1.5 text-xs bg-slate-50 border-[1.5px] border-[#1e293b] rounded-sm focus:outline-none focus:bg-white focus:border-[#3b82f6]"
+                  />
+                  <button
+                    type="submit"
+                    class="px-3 py-1.5 text-xs font-extrabold bg-[#1e293b] text-white rounded-sm hover:bg-[#3b82f6] transition"
+                  >+</button>
+                </form>
+
+                <!-- Draft Drop Zone -->
+                <div
+                  id="zone-inbox"
+                  data-zone="inbox"
+                  class="drop-zone flex-1 overflow-y-auto thin-scroll p-1.5 bg-slate-50/70 border border-slate-200 rounded-sm min-h-[140px]"
+                >
+                  <div id="list-inbox" class="space-y-2 min-h-full"></div>
+                </div>
+              </div>
+            </div>
+          </aside>
+
+          <!-- Right Main Area: 2x2 Eisenhower Matrix with X/Y Axes -->
+          <section id="panelMatrixSection" class="flex-1 min-w-0 flex flex-col">
+            <div class="flex-1 flex flex-row items-stretch gap-2.5">
+
+              <!-- Drawn Y-Axis (重要度: Hidden on narrow phones <640px, shown sm+) -->
+              <div class="hidden sm:flex w-8 flex-shrink-0 flex-col items-center justify-between py-2 select-none">
+                <div class="flex flex-col items-center">
+                  <svg class="w-4 h-4 text-[#1e293b]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <path d="M12 19V5M5 12l7-7 7 7" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span class="text-[10px] font-extrabold text-slate-500 mt-1">HIGH</span>
+                </div>
+
+                <div class="flex-1 w-[2px] bg-[#1e293b] my-2 relative flex items-center justify-center">
+                  <span class="bg-[#f8fafc] py-1.5 px-0.5 text-xs font-extrabold text-[#1e293b] tracking-widest [writing-mode:vertical-rl]">
+                    重要度
+                  </span>
+                </div>
+
+                <span class="text-[10px] font-extrabold text-slate-400">LOW</span>
+              </div>
+
+              <!-- 2x2 Grid (1-col stack on phones <640px, 2x2 grid on sm+) + Drawn X-Axis -->
+              <div class="flex-1 flex flex-col min-w-0">
+                <div class="neo-box rounded-sm flex-1 grid grid-cols-1 sm:grid-cols-2 sm:grid-rows-2 sm:min-h-[580px] overflow-hidden">
+
+                  <!-- Top-Left: Q1 重要且紧急 -->
+                  <div
+                    id="zone-q1"
+                    data-zone="q1"
+                    class="drop-zone relative p-3.5 border-b-[1.5px] sm:border-r-[1.5px] border-slate-300 flex flex-col min-h-[185px] sm:min-h-[285px] transition-colors"
+                  >
+                    <div class="quad-watermark">
+                      <div class="quad-watermark-title text-teal-400">马上干</div>
+                      <div class="quad-watermark-sub text-teal-500">Q1 · 重要且紧急</div>
+                    </div>
+                    <div class="relative z-10 flex items-center justify-between mb-2.5">
+                      <span class="px-2 py-0.5 text-[11px] font-extrabold bg-teal-50 text-teal-700 border border-teal-300 rounded-sm">
+                        Q1 重要且紧急
+                      </span>
+                      <button
+                        type="button"
+                        onclick="openDetailModal('task', null, 'q1')"
+                        class="px-2.5 py-1 sm:px-2 sm:py-0.5 text-[11px] font-extrabold bg-white/90 text-[#1e293b] border border-[#1e293b] rounded-sm hover:bg-teal-50 transition"
+                      >+ 添加</button>
+                    </div>
+                    <div id="list-q1" class="relative z-10 flex-1 space-y-2 overflow-y-auto thin-scroll pr-0.5"></div>
+                  </div>
+
+                  <!-- Top-Right: Q2 重要不紧急 -->
+                  <div
+                    id="zone-q2"
+                    data-zone="q2"
+                    class="drop-zone relative p-3.5 border-b-[1.5px] border-slate-300 flex flex-col min-h-[185px] sm:min-h-[285px] transition-colors"
+                  >
+                    <div class="quad-watermark">
+                      <div class="quad-watermark-title text-purple-400">重点规划</div>
+                      <div class="quad-watermark-sub text-purple-500">Q2 · 重要不紧急</div>
+                    </div>
+                    <div class="relative z-10 flex items-center justify-between mb-2.5">
+                      <span class="px-2 py-0.5 text-[11px] font-extrabold bg-purple-50 text-purple-700 border border-purple-300 rounded-sm">
+                        Q2 重要不紧急
+                      </span>
+                      <button
+                        type="button"
+                        onclick="openDetailModal('task', null, 'q2')"
+                        class="px-2.5 py-1 sm:px-2 sm:py-0.5 text-[11px] font-extrabold bg-white/90 text-[#1e293b] border border-[#1e293b] rounded-sm hover:bg-purple-50 transition"
+                      >+ 添加</button>
+                    </div>
+                    <div id="list-q2" class="relative z-10 flex-1 space-y-2 overflow-y-auto thin-scroll pr-0.5"></div>
+                  </div>
+
+                  <!-- Bottom-Left: Q3 紧急不重要 -->
+                  <div
+                    id="zone-q3"
+                    data-zone="q3"
+                    class="drop-zone relative p-3.5 border-b-[1.5px] sm:border-b-0 sm:border-r-[1.5px] border-slate-300 flex flex-col min-h-[185px] sm:min-h-[285px] transition-colors"
+                  >
+                    <div class="quad-watermark">
+                      <div class="quad-watermark-title text-pink-400">顺手解决</div>
+                      <div class="quad-watermark-sub text-pink-500">Q3 · 紧急不重要</div>
+                    </div>
+                    <div class="relative z-10 flex items-center justify-between mb-2.5">
+                      <span class="px-2 py-0.5 text-[11px] font-extrabold bg-pink-50 text-pink-700 border border-pink-300 rounded-sm">
+                        Q3 紧急不重要
+                      </span>
+                      <button
+                        type="button"
+                        onclick="openDetailModal('task', null, 'q3')"
+                        class="px-2.5 py-1 sm:px-2 sm:py-0.5 text-[11px] font-extrabold bg-white/90 text-[#1e293b] border border-[#1e293b] rounded-sm hover:bg-pink-50 transition"
+                      >+ 添加</button>
+                    </div>
+                    <div id="list-q3" class="relative z-10 flex-1 space-y-2 overflow-y-auto thin-scroll pr-0.5"></div>
+                  </div>
+
+                  <!-- Bottom-Right: Q4 不重要不紧急 -->
+                  <div
+                    id="zone-q4"
+                    data-zone="q4"
+                    class="drop-zone relative p-3.5 flex flex-col min-h-[185px] sm:min-h-[285px] transition-colors"
+                  >
+                    <div class="quad-watermark">
+                      <div class="quad-watermark-title text-amber-400">有空再说</div>
+                      <div class="quad-watermark-sub text-amber-500">Q4 · 不重要不紧急</div>
+                    </div>
+                    <div class="relative z-10 flex items-center justify-between mb-2.5">
+                      <span class="px-2 py-0.5 text-[11px] font-extrabold bg-amber-50 text-amber-700 border border-amber-300 rounded-sm">
+                        Q4 不重要不紧急
+                      </span>
+                      <button
+                        type="button"
+                        onclick="openDetailModal('task', null, 'q4')"
+                        class="px-2.5 py-1 sm:px-2 sm:py-0.5 text-[11px] font-extrabold bg-white/90 text-[#1e293b] border border-[#1e293b] rounded-sm hover:bg-amber-50 transition"
+                      >+ 添加</button>
+                    </div>
+                    <div id="list-q4" class="relative z-10 flex-1 space-y-2 overflow-y-auto thin-scroll pr-0.5"></div>
+                  </div>
+
+                </div>
+
+                <!-- Drawn X-Axis (紧急度: Left HIGH under Q1/Q3, Right LOW under Q2/Q4) -->
+                <div class="hidden sm:flex h-9 items-center justify-between px-2 pt-2 select-none">
+                  <div class="flex items-center gap-1">
+                    <svg class="w-4 h-4 text-[#1e293b]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                      <path d="M19 12H5M12 19l-7-7 7-7" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <span class="text-[10px] font-extrabold text-slate-500">HIGH</span>
+                  </div>
+                  <div class="flex-1 h-[2px] bg-[#1e293b] mx-3 relative flex items-center justify-center">
+                    <span class="bg-[#f8fafc] px-3 text-xs font-extrabold text-[#1e293b] tracking-widest">
+                      紧急度
+                    </span>
+                  </div>
+                  <span class="text-[10px] font-extrabold text-slate-400">LOW</span>
+                </div>
+              </div>
+
+            </div>
+          </section>
+
+        </main>
+
+        <!-- ==================== DAILY SUMMARY & REVIEW SECTION ==================== -->
+        <section id="dailySummarySection" class="neo-box rounded-sm p-4 sm:p-5 bg-white space-y-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 class="text-sm sm:text-base font-extrabold text-[#1e293b] flex items-center gap-1.5">
+                <span>📖</span>
+                <span>每日总结与复盘</span>
+              </h2>
+              <span id="summarySectionDateBadge" class="px-2 py-0.5 text-xs font-mono font-extrabold bg-sky-50 text-[#3b82f6] border border-[#3b82f6] rounded-sm">
+                YYYY-MM-DD
+              </span>
+              <span id="summarySectionStatsBadge" class="px-2 py-0.5 text-[11px] font-bold bg-slate-100 text-slate-600 rounded-sm">
+                当日完成度统计
+              </span>
+            </div>
+
+            <div class="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onclick="insertCompletedIntoSummary()"
+                class="neo-btn px-2.5 sm:px-3 py-1.5 rounded-sm text-xs font-bold text-[#1e293b]"
+                title="将该日已完成的任务与固定日程自动汇总填入下方总结框"
+              >⚡ 一键填入当日完成项</button>
+
+              <button
+                type="button"
+                onclick="openSummaryHistoryModal()"
+                class="neo-btn px-2.5 sm:px-3 py-1.5 rounded-sm text-xs font-extrabold text-[#3b82f6]"
+              >📚 历史总结归档 (<span id="summaryHistoryCountBadge">0</span>)</button>
+            </div>
+          </div>
+
+          <!-- Mood Selector -->
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="font-extrabold text-slate-600">今日状态：</span>
+            <div id="summaryMoodBar" class="flex flex-wrap gap-1.5">
+              <button type="button" data-mood="efficient" onclick="selectSummaryMood('efficient')" class="px-2.5 py-1 rounded-sm border font-bold transition">🔥 高效推进</button>
+              <button type="button" data-mood="steady" onclick="selectSummaryMood('steady')" class="px-2.5 py-1 rounded-sm border font-bold transition">✨ 稳步达成</button>
+              <button type="button" data-mood="inspired" onclick="selectSummaryMood('inspired')" class="px-2.5 py-1 rounded-sm border font-bold transition">💡 灵感满满</button>
+              <button type="button" data-mood="calm" onclick="selectSummaryMood('calm')" class="px-2.5 py-1 rounded-sm border font-bold transition">🌿 平静充实</button>
+              <button type="button" data-mood="tired" onclick="selectSummaryMood('tired')" class="px-2.5 py-1 rounded-sm border font-bold transition">😮‍💨 略感疲惫</button>
+            </div>
+          </div>
+
+          <!-- Two-Column Review Editor -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div class="lg:col-span-2 space-y-1.5">
+              <label class="block text-xs font-extrabold text-[#1e293b]">📝 当日产出、收获与复盘思考</label>
+              <textarea
+                id="summaryContentInput"
+                rows="4"
+                oninput="onSummaryEditorInput()"
+                placeholder="记录今天完成了哪些核心进展、遇到了什么问题、或者值得留存的复盘心得..."
+                class="w-full px-3 py-2 text-xs leading-relaxed border-[1.5px] border-[#1e293b] rounded-sm focus:outline-none focus:border-[#3b82f6] resize-y"
+              ></textarea>
+            </div>
+
+            <div class="flex flex-col justify-between space-y-2">
+              <div class="space-y-1.5">
+                <label class="block text-xs font-extrabold text-[#1e293b]">🎯 明日 / 下一步头等大事</label>
+                <textarea
+                  id="summaryNextFocusInput"
+                  rows="2"
+                  oninput="onSummaryEditorInput()"
+                  placeholder="写下明天最需要优先突破的 1-2 件事..."
+                  class="w-full px-3 py-2 text-xs leading-relaxed border-[1.5px] border-[#1e293b] rounded-sm focus:outline-none focus:border-[#3b82f6] resize-none"
+                ></textarea>
+              </div>
+
+              <div class="flex items-center justify-between gap-2 pt-1">
+                <span id="summarySaveStatus" class="text-[11px] font-semibold text-slate-400">输入后自动保存归档</span>
+                <div class="flex items-center gap-1.5">
+                  <button
+                    id="btnClearSummary"
+                    type="button"
+                    onclick="deleteActiveDateSummary()"
+                    class="hidden px-2.5 py-1.5 text-xs font-bold text-rose-600 border border-rose-300 bg-rose-50 rounded-sm hover:bg-rose-100"
+                  >清空</button>
+                  <button
+                    type="button"
+                    onclick="saveCurrentSummaryManual()"
+                    class="neo-btn px-3.5 py-1.5 rounded-sm text-xs font-extrabold text-[#3b82f6]"
+                  >💾 保存总结</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+
+    <!-- ==================== MOBILE BOTTOM TAB NAVIGATION (<1024px ONLY) ==================== -->
+    <nav id="mobileTabNav" class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t-[1.5px] border-[#1e293b] safe-bottom-nav">
+      <div class="grid grid-cols-3 gap-1.5 px-2.5 py-2">
+        <button
+          id="mobTabBtnMatrix"
+          type="button"
+          onclick="switchMobileTab('matrix')"
+          class="py-2 px-2 rounded-sm text-xs font-extrabold flex items-center justify-center gap-1 border border-[#1e293b] bg-[#1e293b] text-white transition"
+        >
+          <span>🎯</span>
+          <span>四象限</span>
+        </button>
+        <button
+          id="mobTabBtnTimeline"
+          type="button"
+          onclick="switchMobileTab('timeline')"
+          class="py-2 px-2 rounded-sm text-xs font-bold flex items-center justify-center gap-1 border border-slate-300 bg-slate-50 text-[#1e293b] transition"
+        >
+          <span>⏰</span>
+          <span>日程/草稿</span>
+          <span id="mobTimelineBadge" class="px-1 text-[10px] font-mono font-extrabold bg-sky-100 text-[#3b82f6] rounded-sm">0</span>
+        </button>
+        <button
+          id="mobTabBtnSummary"
+          type="button"
+          onclick="switchMobileTab('summary')"
+          class="py-2 px-2 rounded-sm text-xs font-bold flex items-center justify-center gap-1 border border-slate-300 bg-slate-50 text-[#1e293b] transition"
+        >
+          <span>📖</span>
+          <span>每日总结</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- ==================== MINI STICKY NOTE MODE (ALWAYS-ON-TOP DESKTOP GADGET) ==================== -->
+  <div id="miniStickyView" class="hidden fixed inset-0 z-40 pointer-events-none">
+    <div
+      id="miniStickyCard"
+      class="pointer-events-auto neo-box rounded-sm w-[320px] max-w-[92vw] fixed top-8 right-8 flex flex-col overflow-hidden"
+    >
+      <div
+        id="miniDragHandle"
+        class="cursor-move select-none px-3.5 py-2.5 bg-slate-50 border-b-[1.5px] border-[#1e293b] flex items-center justify-between flex-shrink-0"
+      >
+        <div class="flex items-center gap-1.5">
+          <span class="text-sm">📌</span>
+          <span class="text-xs font-extrabold text-[#1e293b]">Matrix Note · 今日便利贴</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="miniClock" class="font-mono text-xs font-extrabold text-[#3b82f6]">00:00</span>
+          <button
+            type="button"
+            onclick="minimizeMiniWindow()"
+            class="px-1.5 py-0.5 text-[11px] font-extrabold text-slate-500 hover:text-[#1e293b] hover:bg-slate-200 rounded-sm"
+            title="最小化窗口"
+          >&minus;</button>
+        </div>
+      </div>
+
+      <div class="p-3.5 space-y-3 bg-white flex-1 overflow-y-auto thin-scroll">
+        <div>
+          <div class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1">今日下一场固定日程</div>
+          <div id="miniNextEvent" class="p-2 bg-sky-50/70 border border-[#1e293b] rounded-sm text-xs"></div>
+        </div>
+
+        <div>
+          <div class="text-[10px] font-extrabold text-teal-600 uppercase tracking-wider mb-1">今日马上干 · Top 3</div>
+          <div id="miniTopTasks" class="space-y-1.5"></div>
+        </div>
+      </div>
+
+      <div class="px-3.5 py-2.5 bg-slate-50 border-t-[1.5px] border-[#1e293b] flex items-center justify-between flex-shrink-0">
+        <span class="text-[10px] text-slate-400 font-semibold">拖动顶部移动 · Alt+M 切换</span>
+        <button
+          type="button"
+          onclick="toggleMiniMode(false)"
+          class="neo-btn px-3 py-1 rounded-sm text-xs font-extrabold text-[#3b82f6]"
+        >展开完整面板</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== HISTORICAL DAILY SUMMARIES ARCHIVE MODAL ==================== -->
+  <div id="summaryHistoryModal" class="hidden fixed inset-0 z-50 bg-slate-900/35 backdrop-blur-[1px] flex items-center justify-center p-3 sm:p-4">
+    <div class="neo-box rounded-sm w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b-[1.5px] border-[#1e293b] bg-slate-50">
+        <h3 class="text-base font-extrabold text-[#1e293b]">📚 历史每日总结归档</h3>
+        <button type="button" onclick="closeSummaryHistoryModal()" class="text-slate-400 hover:text-slate-800 text-xl font-bold leading-none px-1">&times;</button>
+      </div>
+
+      <div class="px-4 sm:px-5 py-3 bg-white border-b border-slate-200 flex flex-wrap items-center gap-2 text-xs">
+        <input
+          id="summarySearchInput"
+          type="text"
+          oninput="renderSummaryHistoryList()"
+          placeholder="搜索日期、复盘关键词或下一步重点..."
+          class="flex-1 min-w-[180px] px-3 py-1.5 text-xs border-[1.5px] border-[#1e293b] rounded-sm focus:outline-none focus:border-[#3b82f6]"
+        />
+        <select
+          id="summaryMoodFilter"
+          onchange="renderSummaryHistoryList()"
+          class="px-2.5 py-1.5 text-xs font-bold bg-slate-50 border-[1.5px] border-[#1e293b] rounded-sm focus:outline-none"
+        >
+          <option value="all">全部状态</option>
+          <option value="efficient">🔥 高效推进</option>
+          <option value="steady">✨ 稳步达成</option>
+          <option value="inspired">💡 灵感满满</option>
+          <option value="calm">🌿 平静充实</option>
+          <option value="tired">😮‍💨 略感疲惫</option>
+        </select>
+      </div>
+
+      <div id="summaryHistoryList" class="p-4 sm:p-5 space-y-3.5 overflow-y-auto thin-scroll flex-1 bg-slate-50/50 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- ==================== TASK / EVENT DETAIL MODAL ==================== -->
+  <div id="detailModal" class="hidden fixed inset-0 z-50 bg-slate-900/35 backdrop-blur-[1px] flex items-center justify-center p-3 sm:p-4">
+    <div class="neo-box rounded-sm w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b-[1.5px] border-[#1e293b] bg-slate-50">
+        <h3 id="detailModalTitle" class="text-base font-extrabold text-[#1e293b]">编辑事件</h3>
+        <button type="button" onclick="closeDetailModal()" class="text-slate-400 hover:text-slate-800 text-xl font-bold leading-none px-1">&times;</button>
+      </div>
+
+      <div class="p-4 sm:p-5 space-y-4 overflow-y-auto thin-scroll text-xs">
+        <div>
+          <label class="block font-extrabold text-[#1e293b] mb-1">事件标题</label>
+          <input
+            id="fieldTitle"
+            type="text"
+            placeholder="例如：提交文献综述终稿 / 下周组会汇报"
+            class="w-full px-3 py-2 text-sm font-semibold border-[1.5px] border-[#1e293b] rounded-sm focus:outline-none focus:border-[#3b82f6]"
+          />
+        </div>
+
+        <div class="p-3 bg-sky-50/50 border border-[#1e293b] rounded-sm space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="font-extrabold text-[#1e293b]">📅 计划执行日期</label>
+            <label id="crossDayToggleWrap" class="hidden items-center gap-1.5 cursor-pointer select-none">
+              <input
+                id="fieldCrossDay"
+                type="checkbox"
+                onchange="onCrossDayToggle()"
+                class="accent-[#3b82f6] cursor-pointer"
+              />
+              <span class="text-[11px] font-bold text-[#3b82f6]">📌 常驻跨日显示（不限日期）</span>
+            </label>
+          </div>
+          <input
+            id="fieldDate"
+            type="date"
+            class="w-full px-3 py-1.5 text-xs font-mono font-extrabold bg-white border-[1.5px] border-[#1e293b] rounded-sm focus:outline-none focus:border-[#3b82f6]"
+          />
+        </div>
+
+        <div id="timelineFieldsRow" class="hidden grid-cols-2 gap-3">
+          <div>
+            <label class="block font-extrabold text-[#1e293b] mb-1">固定时间 (24h)</label>
+            <input
+              id="fieldTime"
+              type="time"
+              class="w-full px-3 py-1.5 text-sm font-mono font-bold border-[1.5px] border-[#1e293b] rounded-sm focus:outline-none focus:border-[#3b82f6]"
+            />
+          </div>
+          <div>
+            <label class="block font-extrabold text-[#1e293b] mb-1">提前提醒</label>
+            <select
+              id="fieldReminder"
+              class="w-full px-2.5 py-2 text-xs font-bold bg-white border-[1.5px] border-[#1e293b] rounded-sm focus:outline-none"
+            >
+              <option value="0">准点提醒 (0 分钟)</option>
+              <option value="5">提前 5 分钟</option>
+              <option value="10">提前 10 分钟</option>
+              <option value="15">提前 15 分钟</option>
+              <option value="-1">关闭提醒</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="taskZoneRow" class="hidden">
+          <label class="block font-extrabold text-[#1e293b] mb-1">所属区域</label>
+          <select
+            id="fieldZone"
+            onchange="onFieldZoneChange()"
+            class="w-full px-2.5 py-2 text-xs font-bold bg-white border-[1.5px] border-[#1e293b] rounded-sm focus:outline-none"
+          >
+            <option value="q1">Q1 · 马上干（重要且紧急）</option>
+            <option value="q2">Q2 · 重点规划（重要不紧急）</option>
+            <option value="q3">Q3 · 顺手解决（紧急不重要）</option>
+            <option value="q4">Q4 · 有空再说（不重要不紧急）</option>
+            <option value="inbox">📥 待整理草稿箱</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block font-extrabold text-[#1e293b] mb-1">📝 详细备注</label>
+          <textarea
+            id="fieldNotes"
+            rows="3"
+            placeholder="记录会议要点、关键参数、或者待确认事项..."
+            class="w-full px-3 py-2 text-xs border-[1.5px] border-[#1e293b] rounded-sm focus:outline-none focus:border-[#3b82f6] resize-y"
+          ></textarea>
+        </div>
+
+        <div class="p-3 bg-slate-50 border border-slate-200 rounded-sm space-y-2">
+          <label class="block font-extrabold text-[#1e293b]">☑ 子任务清单</label>
+          <div id="draftChecklistContainer" class="space-y-1.5"></div>
+          <div class="flex gap-1.5 pt-1">
+            <input
+              id="newSubtaskInput"
+              type="text"
+              placeholder="输入子任务，点击添加..."
+              class="flex-1 px-2.5 py-1.5 text-xs bg-white border border-[#1e293b] rounded-sm focus:outline-none focus:border-[#3b82f6]"
+              onkeydown="if(event.key==='Enter'){event.preventDefault();addDraftSubtask();}"
+            />
+            <button
+              type="button"
+              onclick="addDraftSubtask()"
+              class="px-3 py-1.5 text-xs font-bold bg-[#1e293b] text-white rounded-sm hover:bg-[#3b82f6]"
+            >添加</button>
+          </div>
+        </div>
+
+        <div class="p-3 bg-sky-50/40 border border-[#1e293b] rounded-sm space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label class="font-extrabold text-[#1e293b]">🚀 Hook 快捷传送门</label>
+            <span class="text-[10px] text-slate-500">网址 / 协议 / 本地程序</span>
+          </div>
+
+          <div id="draftHooksContainer" class="space-y-1.5"></div>
+
+          <div class="p-2.5 bg-white border border-slate-200 rounded-sm space-y-2">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <select
+                id="newHookType"
+                onchange="onHookTypeChange()"
+                class="px-2 py-1.5 text-xs font-bold bg-slate-50 border border-[#1e293b] rounded-sm focus:outline-none"
+              >
+                <option value="web">🌐 常规网址</option>
+                <option value="scheme">⚡ 软件协议 (URL Scheme)</option>
+                <option value="local">💻 本地文件 / .exe 程序</option>
+              </select>
+              <input
+                id="newHookLabel"
+                type="text"
+                placeholder="按钮名称 (如: 打开邮箱)"
+                class="px-2 py-1.5 text-xs border border-[#1e293b] rounded-sm focus:outline-none focus:border-[#3b82f6]"
+              />
+            </div>
+
+            <div id="schemeQuickChips" class="hidden flex-wrap gap-1.5 pt-0.5">
+              <span class="text-[10px] text-slate-500 self-center">常用协议：</span>
+              <button type="button" onclick="fillScheme('mailto:', '发邮件')" class="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-slate-100 border border-slate-300 rounded-sm hover:bg-sky-100">mailto:</button>
+              <button type="button" onclick="fillScheme('obsidian://open', 'Obsidian')" class="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-slate-100 border border-slate-300 rounded-sm hover:bg-sky-100">obsidian://</button>
+              <button type="button" onclick="fillScheme('notion://', 'Notion')" class="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-slate-100 border border-slate-300 rounded-sm hover:bg-sky-100">notion://</button>
+              <button type="button" onclick="fillScheme('vscode://', 'VS Code')" class="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-slate-100 border border-slate-300 rounded-sm hover:bg-sky-100">vscode://</button>
+              <button type="button" onclick="fillScheme('ms-clock:', '系统时钟')" class="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-slate-100 border border-slate-300 rounded-sm hover:bg-sky-100">ms-clock:</button>
+            </div>
+
+            <div class="flex gap-1.5">
+              <input
+                id="newHookTarget"
+                type="text"
+                placeholder="https://mail.google.com"
+                class="flex-1 min-w-0 px-2.5 py-1.5 text-xs font-mono border border-[#1e293b] rounded-sm focus:outline-none focus:border-[#3b82f6]"
+                onkeydown="if(event.key==='Enter'){event.preventDefault();addDraftHook();}"
+              />
+              <button
+                id="btnBrowseHookFile"
+                type="button"
+                onclick="browseHookLocalPath()"
+                class="hidden px-2.5 py-1.5 text-xs font-bold bg-slate-100 border border-[#1e293b] rounded-sm hover:bg-sky-50 whitespace-nowrap"
+              >📂 浏览</button>
+              <button
+                type="button"
+                onclick="addDraftHook()"
+                class="px-3 py-1.5 text-xs font-extrabold bg-[#3b82f6] text-white rounded-sm hover:bg-blue-600 whitespace-nowrap"
+              >+ 挂载</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-4 sm:px-5 py-3 border-t-[1.5px] border-[#1e293b] bg-slate-50 flex items-center justify-between">
+        <button
+          id="btnDeleteDetail"
+          type="button"
+          onclick="deleteCurrentDetail()"
+          class="hidden px-3 py-1.5 text-xs font-extrabold text-rose-600 border border-rose-300 bg-rose-50 rounded-sm hover:bg-rose-100"
+        >🗑 删除</button>
+        <div class="flex items-center gap-2 ml-auto">
+          <button
+            type="button"
+            onclick="closeDetailModal()"
+            class="px-3.5 py-1.5 text-xs font-bold border border-[#1e293b] bg-white rounded-sm hover:bg-slate-100"
+          >取消</button>
+          <button
+            type="button"
+            onclick="saveDetailModal()"
+            class="neo-btn px-4 py-1.5 rounded-sm text-xs font-extrabold text-[#3b82f6]"
+          >保存更改</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== REMINDER & SOUND SETTINGS MODAL ==================== -->
+  <div id="reminderModal" class="hidden fixed inset-0 z-50 bg-slate-900/35 backdrop-blur-[1px] flex items-center justify-center p-3 sm:p-4">
+    <div class="neo-box rounded-sm w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b-[1.5px] border-[#1e293b] bg-slate-50">
+        <h3 class="text-base font-extrabold text-[#1e293b]">🔔 提醒与个性化音效</h3>
+        <button type="button" onclick="closeReminderModal()" class="text-slate-400 hover:text-slate-800 text-xl font-bold leading-none px-1">&times;</button>
+      </div>
+
+      <div class="p-4 sm:p-5 space-y-4 overflow-y-auto thin-scroll text-xs">
+        <div>
+          <label class="block font-extrabold text-[#1e293b] mb-2">选择提示音风格（登录云端后多设备自动同步）</label>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <label class="flex items-center gap-1.5 p-2 border-[1.5px] border-[#1e293b] rounded-sm cursor-pointer hover:bg-sky-50 transition">
+              <input type="radio" name="soundType" value="chime" class="accent-[#3b82f6]" onchange="onSoundTypeChange(this.value)" />
+              <span class="font-bold">🎐 轻柔风铃</span>
+            </label>
+            <label class="flex items-center gap-1.5 p-2 border-[1.5px] border-[#1e293b] rounded-sm cursor-pointer hover:bg-sky-50 transition">
+              <input type="radio" name="soundType" value="dingdong" class="accent-[#3b82f6]" onchange="onSoundTypeChange(this.value)" />
+              <span class="font-bold">🔔 清脆叮咚</span>
+            </label>
+            <label class="flex items-center gap-1.5 p-2 border-[1.5px] border-[#1e293b] rounded-sm cursor-pointer hover:bg-sky-50 transition">
+              <input type="radio" name="soundType" value="retro" class="accent-[#3b82f6]" onchange="onSoundTypeChange(this.value)" />
+              <span class="font-bold">👾 复古 8-bit</span>
+            </label>
+            <label class="flex items-center gap-1.5 p-2 border-[1.5px] border-[#1e293b] rounded-sm cursor-pointer hover:bg-sky-50 transition">
+              <input type="radio" name="soundType" value="zen" class="accent-[#3b82f6]" onchange="onSoundTypeChange(this.value)" />
+              <span class="font-bold">🪵 禅意钵/木鱼</span>
+            </label>
+            <label class="flex items-center gap-1.5 p-2 border-[1.5px] border-[#1e293b] rounded-sm cursor-pointer hover:bg-sky-50 transition">
+              <input type="radio" name="soundType" value="mute" class="accent-[#3b82f6]" onchange="onSoundTypeChange(this.value)" />
+              <span class="font-bold">🔇 静音仅弹窗</span>
+            </label>
+            <label id="customSoundRadioWrap" class="hidden flex items-center gap-1.5 p-2 border-[1.5px] border-[#3b82f6] bg-sky-50/70 rounded-sm cursor-pointer">
+              <input type="radio" name="soundType" value="custom" class="accent-[#3b82f6]" onchange="onSoundTypeChange(this.value)" />
+              <span class="font-bold text-[#3b82f6]">🎵 自定义音频</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="p-3 bg-sky-50/40 border border-dashed border-[#1e293b] rounded-sm space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-[#1e293b]">📂 上传本地自定义提示音</span>
+            <label class="px-2.5 py-1 text-[11px] font-bold bg-white border border-[#1e293b] shadow-[2px_2px_0px_#3b82f6] rounded-sm cursor-pointer hover:bg-sky-50">
+              选择音频文件
+              <input id="customAudioInput" type="file" accept=".mp3,.wav,.ogg,.m4a,audio/*" class="hidden" onchange="handleCustomAudioUpload(event)" />
+            </label>
+          </div>
+          <div id="customAudioStatus" class="text-[11px] text-slate-500 flex items-center justify-between gap-2">
+            <span>支持 .mp3 / .wav / .ogg / .m4a（小于 2MB 自动本地持久化）</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="p-3 bg-slate-50 border border-slate-200 rounded-sm space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-slate-700">🔊 提示音量</span>
+              <span id="volumeValueText" class="font-mono font-extrabold text-[#3b82f6]">75%</span>
+            </div>
+            <input
+              id="volumeSlider"
+              type="range"
+              min="0"
+              max="100"
+              value="75"
+              oninput="onVolumeChange(this.value)"
+              class="w-full accent-[#3b82f6] cursor-pointer"
+            />
+          </div>
+
+          <div class="p-3 bg-slate-50 border border-slate-200 rounded-sm space-y-1.5">
+            <label class="block font-bold text-slate-700">⏱️ 新建日程默认提前提醒</label>
+            <select
+              id="defaultReminderSelect"
+              onchange="onDefaultReminderChange(this.value)"
+              class="w-full px-2 py-1 text-xs font-bold bg-white border border-[#1e293b] rounded-sm focus:outline-none"
+            >
+              <option value="0">准点提醒 (0 分钟)</option>
+              <option value="5">提前 5 分钟</option>
+              <option value="10">提前 10 分钟</option>
+              <option value="15">提前 15 分钟</option>
+              <option value="-1">默认关闭</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="p-3 bg-slate-50 border border-slate-200 rounded-sm flex items-center justify-between gap-2">
+          <div>
+            <div class="font-bold text-slate-700">
+              系统通知权限：
+              <span id="notifPermBadge" class="ml-1 px-1.5 py-0.5 font-bold rounded-sm bg-emerald-100 text-emerald-700">已就绪</span>
+            </div>
+            <div class="text-[11px] text-slate-500 mt-0.5">仅在日程所属日期当天到点时触发通知与提示音。</div>
+          </div>
+          <button
+            type="button"
+            onclick="requestSystemNotification()"
+            class="px-2.5 py-1.5 text-[11px] font-bold bg-white border border-[#1e293b] rounded-sm hover:bg-sky-50 whitespace-nowrap"
+          >检查 / 授权</button>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2 pt-1">
+          <button
+            type="button"
+            onclick="playSelectedSound()"
+            class="neo-btn flex-1 px-3 py-2 rounded-sm text-xs font-extrabold text-[#1e293b]"
+          >🔊 试听当前音效</button>
+          <button
+            type="button"
+            onclick="triggerTestReminder()"
+            class="neo-btn flex-1 px-3 py-2 rounded-sm text-xs font-extrabold text-[#3b82f6]"
+          >🔔 发送完整测试提醒</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== STORAGE & DUAL-MODE SYNC MODAL ==================== -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-slate-900/35 backdrop-blur-[1px] flex items-center justify-center p-3 sm:p-4">
+    <div class="neo-box rounded-sm w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b-[1.5px] border-[#1e293b] bg-slate-50">
+        <h3 class="text-base font-extrabold text-[#1e293b]">💾 双模式存储与跨端同步设置</h3>
+        <button type="button" onclick="closeSettingsModal()" class="text-slate-400 hover:text-slate-800 text-xl font-bold leading-none px-1">&times;</button>
+      </div>
+
+      <div class="p-4 sm:p-5 space-y-4 overflow-y-auto thin-scroll text-xs">
+        <p class="text-slate-600 leading-relaxed">
+          电脑端与手机端登录同一邮箱即可通过 <strong>Supabase 实时双向同步</strong>；Windows 桌面端也支持纯本地自定义文件夹离线存储。
+        </p>
+
+        <div class="space-y-2.5">
+          <label class="block p-3 border-[1.5px] border-[#1e293b] rounded-sm cursor-pointer hover:bg-sky-50/50 transition">
+            <div class="flex items-center gap-2">
+              <input type="radio" name="storageMode" value="cloud" class="accent-[#3b82f6]" onchange="toggleLocalPathBox()" />
+              <span class="font-extrabold text-[#1e293b]">☁️ 云同步模式 (Supabase 电脑 + 手机实时互通)</span>
+              <span class="ml-auto px-1.5 py-0.5 text-[10px] font-bold bg-emerald-100 text-emerald-700 rounded-sm whitespace-nowrap">多端互通</span>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-1 pl-5">手机改一条、电脑秒刷新；支持任务、跨日排期与每日总结全量同步。</p>
+          </label>
+
+          <label id="localModeRadioCard" class="block p-3 border-[1.5px] border-[#1e293b] rounded-sm cursor-pointer hover:bg-sky-50/50 transition">
+            <div class="flex items-center gap-2">
+              <input type="radio" name="storageMode" value="local" class="accent-[#3b82f6]" onchange="toggleLocalPathBox()" />
+              <span class="font-extrabold text-[#1e293b]">📁 纯本地自定义路径模式 (Windows 桌面端专属)</span>
+              <span class="ml-auto px-1.5 py-0.5 text-[10px] font-bold bg-slate-100 text-slate-700 rounded-sm whitespace-nowrap">隐私离线</span>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-1 pl-5">数据不上传云端，自主选择电脑任意文件夹读写 JSON。</p>
+          </label>
+        </div>
+
+        <div id="cloudAccountBox" class="p-3 bg-emerald-50/50 border border-emerald-300 rounded-sm">
+          <div id="settingsCloudAccountSummary"></div>
+        </div>
+
+        <div id="localPathBox" class="hidden p-3 bg-slate-50 border border-[#1e293b] rounded-sm space-y-2">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <label class="font-extrabold text-[#1e293b]">📁 本地 JSON 数据文件路径</label>
+            <div class="flex items-center gap-1.5">
+              <button
+                type="button"
+                onclick="chooseLocalFolder()"
+                class="neo-btn px-2.5 py-1 rounded-sm text-[11px] font-extrabold text-[#3b82f6]"
+              >📂 选择文件夹</button>
+              <button
+                type="button"
+                onclick="chooseExistingJsonFile()"
+                class="px-2 py-1 text-[11px] font-bold bg-white border border-[#1e293b] rounded-sm hover:bg-sky-50"
+              >📄 选择已有 JSON</button>
+            </div>
+          </div>
+
+          <div class="flex gap-1.5">
+            <input
+              id="localPathInput"
+              type="text"
+              class="flex-1 min-w-0 px-2.5 py-1.5 text-xs font-mono bg-white border border-[#1e293b] rounded-sm focus:outline-none focus:border-[#3b82f6]"
+              placeholder="例如：D:\Documents\MatrixNote\matrix-note-data.json"
+            />
+            <button
+              type="button"
+              onclick="reloadFromLocalPathManual()"
+              class="px-2.5 py-1.5 text-[11px] font-bold bg-white border border-[#1e293b] rounded-sm hover:bg-sky-50 whitespace-nowrap"
+              title="从该本地 JSON 文件重新读取数据"
+            >🔄 读取</button>
+          </div>
+          <div id="localFsStatusText" class="text-[11px] text-slate-500 break-all"></div>
+        </div>
+
+        <div class="p-3 bg-sky-50/40 border border-dashed border-[#1e293b] rounded-sm space-y-2">
+          <div class="font-extrabold text-[#1e293b]">📦 数据备份与迁移（含全部历史总结）</div>
+          <div class="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onclick="exportJSON()"
+              class="neo-btn px-3 py-1.5 rounded-sm text-xs font-bold"
+            >⬇️ 导出 JSON 备份</button>
+            <label class="neo-btn px-3 py-1.5 rounded-sm text-xs font-bold cursor-pointer">
+              ⬆️ 导入 JSON 恢复
+              <input type="file" accept=".json,application/json" class="hidden" onchange="importJSON(event)" />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-4 sm:px-5 py-3 border-t-[1.5px] border-[#1e293b] bg-slate-50 flex justify-end gap-2">
+        <button
+          type="button"
+          onclick="closeSettingsModal()"
+          class="px-3.5 py-1.5 text-xs font-bold border border-[#1e293b] bg-white rounded-sm hover:bg-slate-100"
+        >取消</button>
+        <button
+          type="button"
+          onclick="saveSettings()"
+          class="neo-btn px-4 py-1.5 rounded-sm text-xs font-extrabold text-[#3b82f6]"
+        >保存设置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MINIMALIST SUPABASE EMAIL AUTH MODAL ==================== -->
+  <div id="authModal" class="hidden fixed inset-0 z-50 bg-slate-900/35 backdrop-blur-[1px] flex items-center justify-center p-3 sm:p-4">
+    <div class="neo-box rounded-sm w-full max-w-md flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b-[1.5px] border-[#1e293b] bg-slate-50">
+        <h3 class="text-base font-extrabold text-[#1e293b]">☁️ Supabase 云同步账号</h3>
+        <button type="button" onclick="closeAuthModal()" class="text-slate-400 hover:text-slate-800 text-xl font-bold leading-none px-1">&times;</button>
+      </div>
+
+      <div id="authLoggedOutView" class="p-4 sm:p-5 space-y-4 text-xs">
+        <div class="flex p-1 bg-slate-100 border border-[#1e293b] rounded-sm gap-1">
+          <button
+            id="tabAuthSignIn"
+            type="button"
+            onclick="switchAuthTab('signin')"
+            class="flex-1 py-1.5 text-xs font-extrabold bg-[#1e293b] text-white rounded-sm"
+          >登录账号</button>
+          <button
+            id="tabAuthSignUp"
+            type="button"
+            onclick="switchAuthTab('signup')"
+            class="flex-1 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-sm"
+          >注册新账号</button>
+        </div>
+
+        <form onsubmit="handleAuthFormSubmit(event)" class="space-y-3">
+          <div>
+            <label class="block font-extrabold text-[#1e293b] mb-1">邮箱地址</label>
+            <input
+              id="authEmailInput"
+              type="email"
+              required
+              autocomplete="email"
+              placeholder="name@example.com"
+              class="w-full px-3 py-2 text-xs font-semibold border-[1.5px] border-[#1e293b] rounded-sm focus:outline-none focus:border-[#3b82f6]"
+            />
+          </div>
+
+          <div>
+            <label class="block font-extrabold text-[#1e293b] mb-1">登录密码（至少 6 位）</label>
+            <input
+              id="authPasswordInput"
+              type="password"
+              required
+              minlength="6"
+              autocomplete="current-password"
+              placeholder="••••••••"
+              class="w-full px-3 py-2 text-xs font-semibold border-[1.5px] border-[#1e293b] rounded-sm focus:outline-none focus:border-[#3b82f6]"
+            />
+          </div>
+
+          <div id="authFeedbackMsg" class="hidden"></div>
+
+          <button
+            id="btnAuthSubmit"
+            type="submit"
+            class="neo-btn w-full py-2 rounded-sm text-xs font-extrabold text-[#3b82f6]"
+          >立即登录并开启云同步</button>
+        </form>
+      </div>
+
+      <div id="authLoggedInView" class="hidden p-4 sm:p-5 space-y-4 text-xs">
+        <div class="p-3.5 bg-slate-50 border-[1.5px] border-[#1e293b] rounded-sm space-y-2">
+          <div class="text-[11px] font-bold text-slate-500">已登录邮箱（每个账号数据独立加密隔离）</div>
+          <div id="authUserEmailText" class="text-sm font-extrabold text-[#1e293b] break-all"></div>
+          <div>
+            <span id="authRealtimeBadge" class="inline-block px-2 py-0.5 text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-sm">
+              🟢 Realtime 实时双向同步已连接
+            </span>
+          </div>
+          <div id="authSyncCounts" class="text-[11px] text-slate-500 pt-0.5"></div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onclick="handleManualCloudPull()"
+            class="neo-btn px-3 py-2 rounded-sm text-xs font-extrabold text-[#3b82f6]"
+          >🔄 立即刷新云端</button>
+          <button
+            type="button"
+            onclick="handlePushLocalToCloud()"
+            class="neo-btn px-3 py-2 rounded-sm text-xs font-bold text-[#1e293b]"
+          >📤 本地合并上云</button>
+        </div>
+
+        <div class="pt-2 border-t border-slate-200 flex items-center justify-between">
+          <span class="text-[11px] text-slate-400">退出后仍可在本地离线使用</span>
+          <button
+            type="button"
+            onclick="handleSignOut()"
+            class="px-3 py-1.5 text-xs font-extrabold text-rose-600 border border-rose-300 bg-rose-50 rounded-sm hover:bg-rose-100"
+          >退出登录</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST & REMINDER POPUP CONTAINER ==================== -->
+  <div id="toastContainer" class="fixed bottom-20 lg:bottom-5 right-3 sm:right-5 z-[60] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-1.5rem)] sm:w-[calc(100vw-2.5rem)] pointer-events-none"></div>
+
+</body>
+</html>

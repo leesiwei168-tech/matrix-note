@@ -1,0 +1,9 @@
+{
+  "appId": "com.pac.matrixnote",
+  "appName": "Matrix Note",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  }
+}

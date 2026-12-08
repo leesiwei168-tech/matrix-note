@@ -1,0 +1,215 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --ink: #1e293b;
+  --accent-blue: #3b82f6;
+  --grid-line: rgba(148, 163, 184, 0.22);
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: var(--ink);
+  background-color: #f8fafc;
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 24px 24px;
+  margin: 0;
+  min-height: 100vh;
+}
+
+body.tauri-mini-window {
+  overflow: hidden;
+  background-image: none;
+  background-color: #ffffff;
+}
+
+/* Safe area padding for iOS / Android fullscreen PWA */
+.safe-bottom-nav {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.safe-top-header {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+/* Mobile 3-tab view switching ONLY below 1024px (Desktop >=1024px always displays all panels) */
+@media (max-width: 1023px) {
+  body[data-mobile-tab="matrix"] #panelTimelineInbox,
+  body[data-mobile-tab="matrix"] #dailySummarySection {
+    display: none !important;
+  }
+
+  body[data-mobile-tab="timeline"] #panelMatrixSection,
+  body[data-mobile-tab="timeline"] #dailySummarySection {
+    display: none !important;
+  }
+
+  body[data-mobile-tab="summary"] #panelTimelineInbox,
+  body[data-mobile-tab="summary"] #panelMatrixSection {
+    display: none !important;
+  }
+
+  /* Prevent iOS Safari auto-zoom on form inputs */
+  input[type="text"],
+  input[type="email"],
+  input[type="password"],
+  input[type="date"],
+  input[type="time"],
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Neo-brutalist crisp card with thin black border & bright blue hard shadow */
+.neo-box {
+  background: #ffffff;
+  border: 1.5px solid var(--ink);
+  box-shadow: 4px 4px 0px var(--accent-blue);
+}
+
+.neo-box-sm {
+  background: #ffffff;
+  border: 1.5px solid var(--ink);
+  box-shadow: 2.5px 2.5px 0px var(--accent-blue);
+}
+
+.neo-btn {
+  background: #ffffff;
+  border: 1.5px solid var(--ink);
+  box-shadow: 2.5px 2.5px 0px var(--accent-blue);
+  transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
+}
+
+.neo-btn:hover {
+  background-color: #eff6ff;
+  transform: translate(-1px, -1px);
+  box-shadow: 3.5px 3.5px 0px var(--accent-blue);
+}
+
+.neo-btn:active {
+  transform: translate(1.5px, 1.5px);
+  box-shadow: 1px 1px 0px var(--accent-blue);
+}
+
+.neo-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Drag & drop highlight */
+.drop-zone.drag-over {
+  background-color: rgba(59, 130, 246, 0.08);
+  outline: 2px dashed var(--accent-blue);
+  outline-offset: -4px;
+}
+
+.task-card {
+  background: rgba(255, 255, 255, 0.94);
+  border: 1.5px solid var(--ink);
+  box-shadow: 2px 2px 0px rgba(59, 130, 246, 0.45);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.task-card:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0px var(--accent-blue);
+}
+
+.task-card.dragging {
+  opacity: 0.45;
+}
+
+/* Pastel centered watermarks inside quadrants */
+.quad-watermark {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  user-select: none;
+  z-index: 0;
+  text-align: center;
+  padding: 1rem;
+}
+
+.quad-watermark-title {
+  font-size: 2.1rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.15;
+  opacity: 0.52;
+}
+
+.quad-watermark-sub {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.45;
+  margin-top: 0.2rem;
+}
+
+@media (max-width: 639px) {
+  .quad-watermark-title {
+    font-size: 1.65rem;
+    opacity: 0.35;
+  }
+}
+
+/* Custom subtle scrollbars */
+.thin-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.thin-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.thin-scroll::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 999px;
+}
+.thin-scroll::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Toast animation */
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+.toast-enter {
+  animation: slideInRight 0.22s ease-out forwards;
+}
+
+/* Tauri frameless mini sticky card fill */
+body.tauri-mini-window #miniStickyView {
+  pointer-events: auto;
+}
+body.tauri-mini-window #miniStickyCard {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  max-width: 100vw;
+  box-shadow: none;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+}
