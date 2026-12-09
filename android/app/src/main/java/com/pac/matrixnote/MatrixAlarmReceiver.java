@@ -56,7 +56,7 @@ public class MatrixAlarmReceiver extends BroadcastReceiver {
                 }
             }
 
-            Intent launchIntent = context.getPackageManager().getLaunchIntentForPackage(context.packageName);
+            Intent launchIntent = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
             if (launchIntent == null) {
                 launchIntent = new Intent(context, MainActivity.class);
             }
