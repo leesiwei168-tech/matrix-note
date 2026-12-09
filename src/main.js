@@ -21,6 +21,8 @@ import {
   ensureNativeNotificationPermission,
   dispatchSystemNotification,
   syncMobileScheduledNotifications,
+  collectNotificationDiagnostics,
+  scheduleFiveSecondNativeTest,
   exportMobileJsonBackup,
   openHookWithTauri,
   setupGlobalShortcut,
@@ -1886,6 +1888,27 @@ async function handleOpenExactAlarmSettings() {
   await checkNativeNotificationState();
   updateNotifBadgeUI();
   syncMobileScheduledNotifications(appData.timeline);
+  await refreshNotifDiagUI();
+}
+
+function setDiagOutputText(text) {
+  const el1 = document.getElementById('notifDiagOutputReminder');
+  const el2 = document.getElementById('notifDiagOutputSettings');
+  if (el1) el1.textContent = text;
+  if (el2) el2.textContent = text;
+}
+
+async function refreshNotifDiagUI() {
+  setDiagOutputText('正在查询原生通知权限与系统排队队列...');
+  const report = await collectNotificationDiagnostics();
+  setDiagOutputText(report);
+}
+
+async function triggerFiveSecondNativeTest() {
+  setDiagOutputText('正在注册 5 秒后原生通知，请稍候...');
+  const report = await scheduleFiveSecondNativeTest();
+  setDiagOutputText(report);
+  showToast('⏱️ 已注册 5 秒后原生通知，现在可切回手机桌面等待 5 秒！');
 }
 
 function syncReminderModalUI() {
@@ -2599,6 +2622,8 @@ async function bootstrapApp() {
     clearCustomAudio,
     requestSystemNotification,
     handleOpenExactAlarmSettings,
+    refreshNotifDiagUI,
+    triggerFiveSecondNativeTest,
     playSelectedSound,
     triggerTestReminder,
     closeSettingsModal,
@@ -2647,6 +2672,7 @@ async function bootstrapApp() {
 
   document.getElementById('btnReminderPanel').addEventListener('click', () => {
     syncReminderModalUI();
+    refreshNotifDiagUI();
     document.getElementById('reminderModal').classList.remove('hidden');
   });
 
@@ -2657,6 +2683,7 @@ async function bootstrapApp() {
     document.getElementById('localPathInput').value = appSettings.localPath || '';
     toggleLocalPathBox();
     updateSyncAndAuthUI();
+    refreshNotifDiagUI();
     document.getElementById('settingsModal').classList.remove('hidden');
   });
 

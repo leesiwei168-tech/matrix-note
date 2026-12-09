@@ -914,7 +914,28 @@
             type="button"
             onclick="triggerTestReminder()"
             class="neo-btn flex-1 px-3 py-2 rounded-sm text-xs font-extrabold text-[#3b82f6]"
-          >🔔 发送完整测试提醒</button>
+          >🔔 立即测试提醒</button>
+        </div>
+
+        <!-- 5-Second Background Native Notification Test & Live Diagnostic Box -->
+        <div class="p-3 bg-amber-50/50 border-[1.5px] border-[#1e293b] rounded-sm space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-extrabold text-[#1e293b]">🧪 后台原生闹钟 5 秒测试与诊断</span>
+            <div class="flex items-center gap-1.5">
+              <button
+                type="button"
+                onclick="refreshNotifDiagUI()"
+                class="px-2 py-1 text-[11px] font-bold bg-white border border-[#1e293b] rounded-sm hover:bg-slate-100"
+              >🔄 刷新队列</button>
+              <button
+                type="button"
+                onclick="triggerFiveSecondNativeTest()"
+                class="neo-btn px-2.5 py-1 rounded-sm text-[11px] font-extrabold text-[#3b82f6]"
+              >⏱️ 测试 5 秒后原生通知</button>
+            </div>
+          </div>
+          <div class="text-[11px] text-slate-600">点击按钮后可<strong>立即切回手机桌面</strong>等待 5 秒，检验系统顶部横幅与响铃。</div>
+          <pre id="notifDiagOutputReminder" class="p-2.5 bg-slate-900 text-emerald-300 font-mono text-[10px] leading-relaxed rounded-sm overflow-x-auto whitespace-pre-wrap break-all max-h-44 thin-scroll">正在读取原生通知诊断状态...</pre>
         </div>
       </div>
     </div>
@@ -1004,6 +1025,27 @@
               <input type="file" accept=".json,application/json" class="hidden" onchange="importJSON(event)" />
             </label>
           </div>
+        </div>
+
+        <!-- 5-Second Native Notification Diagnostic Panel in Settings Page -->
+        <div class="p-3 bg-amber-50/50 border-[1.5px] border-[#1e293b] rounded-sm space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-extrabold text-[#1e293b]">🧪 原生后台通知 5 秒测试与诊断</span>
+            <div class="flex items-center gap-1.5">
+              <button
+                type="button"
+                onclick="refreshNotifDiagUI()"
+                class="px-2 py-1 text-[11px] font-bold bg-white border border-[#1e293b] rounded-sm hover:bg-slate-100"
+              >🔄 刷新队列</button>
+              <button
+                type="button"
+                onclick="triggerFiveSecondNativeTest()"
+                class="neo-btn px-2.5 py-1 rounded-sm text-[11px] font-extrabold text-[#3b82f6]"
+              >⏱️ 测试 5 秒后原生通知</button>
+            </div>
+          </div>
+          <div class="text-[11px] text-slate-600">点按后<strong>立即按 Home 切回手机桌面等 5 秒</strong>，下方实时输出原生权限与队列状态：</div>
+          <pre id="notifDiagOutputSettings" class="p-2.5 bg-slate-900 text-emerald-300 font-mono text-[10px] leading-relaxed rounded-sm overflow-x-auto whitespace-pre-wrap break-all max-h-44 thin-scroll">点击「刷新队列」或「测试 5 秒后原生通知」查看实时诊断...</pre>
         </div>
       </div>
 
