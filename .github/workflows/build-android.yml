@@ -26,6 +26,7 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
+          cache: 'gradle'
 
       - name: Configure Pre-installed Android SDK & Licenses
         run: |
@@ -74,8 +75,23 @@ jobs:
         run: |
           sed -i 's/\r$//' android/gradlew
           chmod +x android/gradlew
+          mkdir -p ~/.gradle
+          cat << 'EOF' > ~/.gradle/init.gradle
+          allprojects {
+            buildscript {
+              repositories {
+                google()
+                maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
+              }
+            }
+            repositories {
+              google()
+              maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
+            }
+          }
+          EOF
           cd android
-          ./gradlew assembleRelease --no-daemon --stacktrace
+          ./gradlew assembleRelease --no-daemon || (echo "Retrying Gradle build after rate limit..." && sleep 15 && ./gradlew assembleRelease --no-daemon)
           cp app/build/outputs/apk/release/app-release.apk ../MatrixNote-Android.apk
           ls -lh ../MatrixNote-Android.apk
 
