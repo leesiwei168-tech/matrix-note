@@ -29,7 +29,11 @@ function getLocalTodayStr() {
 // Normalize env URL (strip accidental /rest/v1/ or trailing slashes)
 const rawUrl = String(import.meta.env.VITE_SUPABASE_URL || '').trim();
 const supabaseUrl = rawUrl.replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, '');
-const supabaseKey = String(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || '').trim();
+const supabaseKey = String(
+  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+    import.meta.env.VITE_SUPABASE_ANON_KEY ||
+    ''
+).trim();
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseKey);
 
