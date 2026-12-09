@@ -12,38 +12,179 @@ import {
   unregister,
   isRegistered,
 } from '@tauri-apps/plugin-global-shortcut';
+import { Capacitor } from '@capacitor/core';
+import { LocalNotifications } from '@capacitor/local-notifications';
+import { AppLauncher } from '@capacitor/app-launcher';
+import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import { isTauriEnv } from './localFs.js';
 
-// ==================== WINDOWS NATIVE NOTIFICATIONS ====================
-let tauriNotifGrantedCache = null;
+export function isCapacitorNative() {
+  try {
+    return Capacitor.isNativePlatform();
+  } catch (_e) {
+    return false;
+  }
+}
+
+export function getCapacitorPlatform() {
+  try {
+    return Capacitor.getPlatform(); // 'android' | 'ios' | 'web'
+  } catch (_e) {
+    return 'web';
+  }
+}
+
+// Convert UUID string to deterministic positive 31-bit Java int (1000 .. 2000000000)
+function stringToPositiveInt31(str) {
+  let hash = 2166136261;
+  const s = String(str || '');
+  for (let i = 0; i < s.length; i++) {
+    hash ^= s.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return ((hash >>> 0) % 1999990000) + 1000;
+}
+
+// ==================== SYSTEM & BACKGROUND NOTIFICATIONS ====================
+const MOBILE_CHANNEL_ID = 'matrix_reminders_high';
+let notifPermStateCache = null; // 'granted' | 'denied' | 'default' | 'unsupported'
+let mobileExactAlarmCache = 'granted'; // 'granted' | 'denied'
+let mobileChannelReady = false;
+
+async function ensureMobileNotificationChannel() {
+  if (!isCapacitorNative() || mobileChannelReady) return;
+  if (getCapacitorPlatform() === 'android') {
+    try {
+      await LocalNotifications.createChannel({
+        id: MOBILE_CHANNEL_ID,
+        name: '日程准点与后台提醒',
+        description: 'Matrix Note 锁屏与后台准点日程横幅、响铃及震动提醒',
+        importance: 5, // IMPORTANCE_HIGH: Heads-up banner + sound
+        visibility: 1, // VISIBILITY_PUBLIC: Show on lock screen
+        vibration: true,
+        lights: true,
+        lightColor: '#3B82F6',
+      });
+    } catch (_e) {}
+  }
+  mobileChannelReady = true;
+}
+
+export async function initNativeNotificationsOnBoot() {
+  if (isCapacitorNative()) {
+    await ensureMobileNotificationChannel();
+    try {
+      let status = await LocalNotifications.checkPermissions();
+      if (status.display === 'prompt' || status.display === 'prompt-with-rationale') {
+        // Proactively prompt user on first mobile launch so background reminders work right away
+        status = await LocalNotifications.requestPermissions();
+      }
+      notifPermStateCache = status.display === 'granted' ? 'granted' : status.display === 'denied' ? 'denied' : 'default';
+
+      if (getCapacitorPlatform() === 'android') {
+        try {
+          const exact = await LocalNotifications.checkExactNotificationSetting();
+          mobileExactAlarmCache = exact?.exact_alarm === 'granted' ? 'granted' : 'denied';
+        } catch (_e) {
+          mobileExactAlarmCache = 'granted';
+        }
+      }
+      return notifPermStateCache;
+    } catch (_e) {
+      notifPermStateCache = 'default';
+      return 'default';
+    }
+  }
+
+  return await checkNativeNotificationState();
+}
 
 export async function checkNativeNotificationState() {
-  if (isTauriEnv()) {
+  if (isCapacitorNative()) {
+    await ensureMobileNotificationChannel();
     try {
-      const granted = await isPermissionGranted();
-      tauriNotifGrantedCache = granted;
-      return granted ? 'granted' : 'default';
+      const status = await LocalNotifications.checkPermissions();
+      notifPermStateCache =
+        status.display === 'granted' ? 'granted' : status.display === 'denied' ? 'denied' : 'default';
+      if (getCapacitorPlatform() === 'android') {
+        try {
+          const exact = await LocalNotifications.checkExactNotificationSetting();
+          mobileExactAlarmCache = exact?.exact_alarm === 'granted' ? 'granted' : 'denied';
+        } catch (_e) {}
+      }
+      return notifPermStateCache;
     } catch (_e) {
       return 'default';
     }
   }
+
+  if (isTauriEnv()) {
+    try {
+      const granted = await isPermissionGranted();
+      notifPermStateCache = granted ? 'granted' : 'default';
+      return notifPermStateCache;
+    } catch (_e) {
+      return 'default';
+    }
+  }
+
   if (typeof window !== 'undefined' && 'Notification' in window) {
+    notifPermStateCache = Notification.permission;
     return Notification.permission;
   }
+  notifPermStateCache = 'unsupported';
   return 'unsupported';
 }
 
 export function getCachedNotificationState() {
-  if (isTauriEnv()) {
-    return tauriNotifGrantedCache === null ? 'granted' : tauriNotifGrantedCache ? 'granted' : 'default';
-  }
+  if (notifPermStateCache) return notifPermStateCache;
+  if (isTauriEnv()) return 'granted';
+  if (isCapacitorNative()) return 'default';
   if (typeof window !== 'undefined' && 'Notification' in window) {
     return Notification.permission;
   }
   return 'unsupported';
 }
 
+export function getMobileExactAlarmState() {
+  return mobileExactAlarmCache;
+}
+
+export async function openMobileExactAlarmSettings() {
+  if (!isCapacitorNative() || getCapacitorPlatform() !== 'android') return true;
+  try {
+    const res = await LocalNotifications.changeExactNotificationSetting();
+    mobileExactAlarmCache = res?.exact_alarm === 'granted' ? 'granted' : 'denied';
+    return mobileExactAlarmCache === 'granted';
+  } catch (_e) {
+    return false;
+  }
+}
+
 export async function ensureNativeNotificationPermission() {
+  if (isCapacitorNative()) {
+    await ensureMobileNotificationChannel();
+    try {
+      let status = await LocalNotifications.checkPermissions();
+      if (status.display !== 'granted') {
+        status = await LocalNotifications.requestPermissions();
+      }
+      const granted = status.display === 'granted';
+      notifPermStateCache = granted ? 'granted' : status.display === 'denied' ? 'denied' : 'default';
+
+      if (granted && getCapacitorPlatform() === 'android') {
+        try {
+          const exact = await LocalNotifications.checkExactNotificationSetting();
+          mobileExactAlarmCache = exact?.exact_alarm === 'granted' ? 'granted' : 'denied';
+        } catch (_e) {}
+      }
+      return granted;
+    } catch (_e) {
+      return false;
+    }
+  }
+
   if (isTauriEnv()) {
     try {
       let granted = await isPermissionGranted();
@@ -51,20 +192,52 @@ export async function ensureNativeNotificationPermission() {
         const perm = await requestPermission();
         granted = perm === 'granted';
       }
-      tauriNotifGrantedCache = granted;
+      notifPermStateCache = granted ? 'granted' : 'default';
       return granted;
     } catch (_e) {
       return false;
     }
   }
+
   if (typeof window !== 'undefined' && 'Notification' in window) {
     const res = await Notification.requestPermission();
+    notifPermStateCache = res;
     return res === 'granted';
   }
   return false;
 }
 
 export async function dispatchSystemNotification(title, body) {
+  if (isCapacitorNative()) {
+    await ensureMobileNotificationChannel();
+    try {
+      let status = await LocalNotifications.checkPermissions();
+      if (status.display !== 'granted') {
+        status = await LocalNotifications.requestPermissions();
+      }
+      notifPermStateCache = status.display === 'granted' ? 'granted' : 'denied';
+      if (status.display === 'granted') {
+        const instantId = (Math.floor(Date.now() / 500) % 900000) + 1;
+        await LocalNotifications.schedule({
+          notifications: [
+            {
+              id: instantId,
+              title,
+              body,
+              channelId: MOBILE_CHANNEL_ID,
+              schedule: {
+                at: new Date(Date.now() + 450),
+                allowWhileIdle: true,
+              },
+            },
+          ],
+        });
+        return true;
+      }
+    } catch (_e) {}
+    return false;
+  }
+
   if (isTauriEnv()) {
     try {
       let granted = await isPermissionGranted();
@@ -72,7 +245,7 @@ export async function dispatchSystemNotification(title, body) {
         const perm = await requestPermission();
         granted = perm === 'granted';
       }
-      tauriNotifGrantedCache = granted;
+      notifPermStateCache = granted ? 'granted' : 'default';
       if (granted) {
         sendNotification({ title, body });
         return true;
@@ -90,11 +263,114 @@ export async function dispatchSystemNotification(title, body) {
   return false;
 }
 
+// Register all upcoming timeline reminders directly into Android AlarmManager / iOS UNUserNotificationCenter
+// so reminders ring punctually even when the app is minimized in background or phone screen is locked!
+let syncAlarmsTimer = null;
+export function syncMobileScheduledNotifications(timelineItems = []) {
+  if (!isCapacitorNative()) return;
+  if (syncAlarmsTimer) clearTimeout(syncAlarmsTimer);
+
+  syncAlarmsTimer = setTimeout(async () => {
+    try {
+      await ensureMobileNotificationChannel();
+      const perm = await LocalNotifications.checkPermissions();
+      if (perm.display !== 'granted') return;
+
+      const nowMs = Date.now();
+      const upcoming = [];
+
+      for (const item of timelineItems) {
+        if (!item || item.reminderMinutes < 0 || !item.time || !item.date) continue;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(item.date)) continue;
+        const [y, mo, d] = item.date.split('-').map(Number);
+        const [hh, mm] = String(item.time).split(':').map(Number);
+        if ([y, mo, d, hh, mm].some((n) => Number.isNaN(n))) continue;
+
+        const eventDate = new Date(y, mo - 1, d, hh, mm, 0, 0);
+        const triggerMs = eventDate.getTime() - Number(item.reminderMinutes) * 60000;
+
+        // Only schedule future alarms (at least 3 seconds ahead)
+        if (triggerMs <= nowMs + 3000) continue;
+
+        const leadLabel =
+          Number(item.reminderMinutes) === 0
+            ? '现在到点啦'
+            : `还有 ${item.reminderMinutes} 分钟开始`;
+
+        upcoming.push({
+          triggerMs,
+          schema: {
+            id: stringToPositiveInt31(`${item.id}-${item.date}-${item.time}-${item.reminderMinutes}`),
+            title: `🔔 ${item.time} · ${item.title || '日程提醒'}`,
+            body: leadLabel + (item.notes ? `\n${item.notes}` : ''),
+            channelId: MOBILE_CHANNEL_ID,
+            schedule: {
+              at: new Date(triggerMs),
+              allowWhileIdle: true,
+            },
+          },
+        });
+      }
+
+      // Sort soonest first and cap at 60 (respecting iOS 64 pending local notifications OS limit)
+      upcoming.sort((a, b) => a.triggerMs - b.triggerMs);
+      const batch = upcoming.slice(0, 60).map((u) => u.schema);
+
+      await LocalNotifications.cancelAll();
+      if (batch.length > 0) {
+        await LocalNotifications.schedule({ notifications: batch });
+      }
+    } catch (err) {
+      console.warn('Mobile background alarm sync warning:', err);
+    }
+  }, 350);
+}
+
+// ==================== NATIVE MOBILE JSON BACKUP SHARE ====================
+export async function exportMobileJsonBackup(fileName, payloadObj) {
+  if (!isCapacitorNative()) return false;
+  const content = JSON.stringify(payloadObj, null, 2);
+  const written = await Filesystem.writeFile({
+    path: fileName,
+    data: content,
+    directory: Directory.Cache,
+    encoding: Encoding.UTF8,
+  });
+  await Share.share({
+    title: 'Matrix Note 数据备份',
+    text: 'Matrix Note 导出的 JSON 备份文件',
+    url: written.uri,
+    dialogTitle: '保存或分享 JSON 备份文件',
+  });
+  return true;
+}
+
 // ==================== NATIVE OPENER FOR HOOKS ====================
 export async function openHookWithTauri(type, rawTarget) {
   const target = String(rawTarget || '').trim().replace(/^["']|["']$/g, '');
   if (!target) return;
 
+  // Mobile Native (Android APK / iOS IPA)
+  if (isCapacitorNative()) {
+    if (type === 'local') {
+      throw new Error('电脑本地文件路径仅在 Windows 桌面端可直接打开');
+    }
+    const url =
+      type === 'web'
+        ? /^https?:\/\//i.test(target)
+          ? target
+          : `https://${target}`
+        : target;
+    try {
+      await AppLauncher.openUrl({ url });
+      return { mode: 'capacitor', target: url };
+    } catch (_err) {
+      window.open(url, '_blank', 'noopener,noreferrer');
+      return { mode: 'capacitor-fallback', target: url };
+    }
+  }
+
+  // Web Browser Fallback
   if (!isTauriEnv()) {
     if (type === 'web') {
       const url = /^https?:\/\//i.test(target) ? target : `https://${target}`;
@@ -105,9 +381,10 @@ export async function openHookWithTauri(type, rawTarget) {
       window.location.href = target;
       return { mode: 'browser', target };
     }
-    throw new Error('浏览器模式无法直接打开本地路径，请在 Tauri 桌面端运行');
+    throw new Error('浏览器模式无法直接打开本地路径，请在 Windows 桌面端运行');
   }
 
+  // Windows Tauri Desktop
   if (type === 'web') {
     const url = /^https?:\/\//i.test(target) ? target : `https://${target}`;
     try {
@@ -122,13 +399,11 @@ export async function openHookWithTauri(type, rawTarget) {
     try {
       await openUrl(target);
     } catch (_err) {
-      // Custom protocols like obsidian://, notion://, vscode:// are handled via Rust OpenerExt
       await invoke('open_hook_target', { hookType: 'scheme', target });
     }
     return { mode: 'tauri', target };
   }
 
-  // Local file, folder, or .exe
   try {
     await openPath(target);
   } catch (_err) {
@@ -197,7 +472,6 @@ export async function applyNativeMiniWindowMode(enableMini) {
     }
 
     if (enableMini) {
-      // Save current full window geometry before shrinking into sticky note
       try {
         const scale = await win.scaleFactor();
         const inner = await win.innerSize();
@@ -237,7 +511,6 @@ export async function applyNativeMiniWindowMode(enableMini) {
       await win.show();
       await win.setFocus();
     } else {
-      // Remember where user dragged the mini sticky note
       try {
         const pos = await win.outerPosition();
         savedMiniPos = new PhysicalPosition(pos.x, pos.y);

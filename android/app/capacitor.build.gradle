@@ -8,7 +8,10 @@ android {
 }
 
 dependencies {
-
+    implementation project(':capacitor-app-launcher')
+    implementation project(':capacitor-filesystem')
+    implementation project(':capacitor-local-notifications')
+    implementation project(':capacitor-share')
 
 }
 

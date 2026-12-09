@@ -11,10 +11,17 @@ import {
   saveBackupWithDialog,
 } from './localFs.js';
 import {
+  isCapacitorNative,
+  getCapacitorPlatform,
+  initNativeNotificationsOnBoot,
   checkNativeNotificationState,
   getCachedNotificationState,
+  getMobileExactAlarmState,
+  openMobileExactAlarmSettings,
   ensureNativeNotificationPermission,
   dispatchSystemNotification,
+  syncMobileScheduledNotifications,
+  exportMobileJsonBackup,
   openHookWithTauri,
   setupGlobalShortcut,
   isGlobalShortcutActive,
@@ -339,6 +346,9 @@ function saveDataCacheOnly() {
   try {
     localStorage.setItem(DATA_KEY, JSON.stringify(appData));
   } catch (_e) {}
+  if (isCapacitorNative()) {
+    syncMobileScheduledNotifications(appData.timeline);
+  }
 }
 
 function loadSettingsCache() {
@@ -1748,7 +1758,9 @@ function updateClockAndCheckReminders() {
         item.notifiedDate = todayStr;
         saveDataCacheOnly();
         const leadLabel = item.reminderMinutes === 0 ? '现在到点啦' : `还有 ${item.reminderMinutes} 分钟开始`;
-        showReminderPopup(item, leadLabel);
+        // On Capacitor mobile, OS AlarmManager/UNUserNotificationCenter already delivers the system banner;
+        // avoid sending a duplicate second OS banner if scheduled alarm just fired, while playing custom sound + in-app toast.
+        showReminderPopup(item, leadLabel, { skipOsBanner: isCapacitorNative() });
       }
     });
   }
@@ -1758,12 +1770,14 @@ function playSelectedSound() {
   playReminderSound(appSettings, sessionCustomAudioUrl, showToast);
 }
 
-function showReminderPopup(item, leadLabel) {
+function showReminderPopup(item, leadLabel, { skipOsBanner = false } = {}) {
   playSelectedSound();
 
-  const notifTitle = `🔔 ${item.time} · ${item.title}`;
-  const notifBody = leadLabel + (item.notes ? `\n${item.notes}` : '');
-  dispatchSystemNotification(notifTitle, notifBody);
+  if (!skipOsBanner) {
+    const notifTitle = `🔔 ${item.time} · ${item.title}`;
+    const notifBody = leadLabel + (item.notes ? `\n${item.notes}` : '');
+    dispatchSystemNotification(notifTitle, notifBody);
+  }
 
   const container = document.getElementById('toastContainer');
   const el = document.createElement('div');
@@ -1810,17 +1824,41 @@ function updateNotifBadgeUI() {
     badge.className = 'ml-1 px-1.5 py-0.5 font-bold rounded-sm bg-slate-100 text-slate-600';
     dot.className = 'w-2 h-2 rounded-full bg-slate-300 inline-block';
   } else if (state === 'granted') {
-    badge.textContent = isTauriEnv() ? 'Windows 原生通知已就绪' : '已开启';
+    badge.textContent = isTauriEnv()
+      ? 'Windows 原生通知已就绪'
+      : isCapacitorNative()
+      ? '手机后台通知已开启'
+      : '已开启';
     badge.className = 'ml-1 px-1.5 py-0.5 font-bold rounded-sm bg-emerald-100 text-emerald-700';
     dot.className = 'w-2 h-2 rounded-full bg-emerald-500 inline-block';
   } else if (state === 'denied') {
-    badge.textContent = '已拒绝';
+    badge.textContent = '已拒绝（请在系统设置开启）';
     badge.className = 'ml-1 px-1.5 py-0.5 font-bold rounded-sm bg-rose-100 text-rose-700';
     dot.className = 'w-2 h-2 rounded-full bg-rose-500 inline-block';
   } else {
-    badge.textContent = '待授权';
+    badge.textContent = '点击右侧授权开启';
     badge.className = 'ml-1 px-1.5 py-0.5 font-bold rounded-sm bg-amber-100 text-amber-800';
     dot.className = 'w-2 h-2 rounded-full bg-amber-400 inline-block';
+  }
+
+  // Mobile Android Exact Alarm & Background Guidance Box
+  const mobileBox = document.getElementById('mobileBackgroundPermBox');
+  const exactBadge = document.getElementById('exactAlarmBadge');
+  const exactBtn = document.getElementById('btnOpenExactAlarmSetting');
+  if (mobileBox && isCapacitorNative() && getCapacitorPlatform() === 'android') {
+    mobileBox.classList.remove('hidden');
+    const exactState = getMobileExactAlarmState();
+    if (exactBadge && exactBtn) {
+      if (exactState === 'granted') {
+        exactBadge.textContent = '已开启准点唤醒';
+        exactBadge.className = 'ml-1 px-1.5 py-0.5 font-bold rounded-sm bg-emerald-100 text-emerald-700';
+        exactBtn.classList.add('hidden');
+      } else {
+        exactBadge.textContent = '待开启';
+        exactBadge.className = 'ml-1 px-1.5 py-0.5 font-bold rounded-sm bg-amber-100 text-amber-800';
+        exactBtn.classList.remove('hidden');
+      }
+    }
   }
 }
 
@@ -1828,10 +1866,26 @@ async function requestSystemNotification() {
   const granted = await ensureNativeNotificationPermission();
   updateNotifBadgeUI();
   if (granted) {
-    showToast('✅ Windows 系统原生桌面通知已开启！');
+    if (isCapacitorNative()) {
+      syncMobileScheduledNotifications(appData.timeline);
+      showToast('✅ 手机系统与后台锁屏通知已开启！所有未来日程已注册后台闹钟');
+    } else {
+      showToast('✅ 系统原生桌面通知已开启！');
+    }
   } else {
-    showToast('未开启系统通知权限，将使用应用内弹窗提醒');
+    showToast(
+      isCapacitorNative()
+        ? '⚠️ 通知权限被系统拒绝，请前往手机「设置 → 应用 → Matrix Note → 通知」手动开启'
+        : '未开启系统通知权限，将使用应用内弹窗提醒'
+    );
   }
+}
+
+async function handleOpenExactAlarmSettings() {
+  await openMobileExactAlarmSettings();
+  await checkNativeNotificationState();
+  updateNotifBadgeUI();
+  syncMobileScheduledNotifications(appData.timeline);
 }
 
 function syncReminderModalUI() {
@@ -2156,6 +2210,16 @@ async function exportJSON() {
       return;
     } catch (err) {
       showToast(`导出失败：${err.message || err}`);
+      return;
+    }
+  }
+
+  if (isCapacitorNative()) {
+    try {
+      await exportMobileJsonBackup(defaultName, payload);
+      return;
+    } catch (err) {
+      showToast(`分享备份文件失败：${err.message || err}`);
       return;
     }
   }
@@ -2534,6 +2598,7 @@ async function bootstrapApp() {
     handleCustomAudioUpload,
     clearCustomAudio,
     requestSystemNotification,
+    handleOpenExactAlarmSettings,
     playSelectedSound,
     triggerTestReminder,
     closeSettingsModal,
@@ -2615,8 +2680,11 @@ async function bootstrapApp() {
   updateClockAndCheckReminders();
   setInterval(updateClockAndCheckReminders, 1000);
 
-  await checkNativeNotificationState();
+  await initNativeNotificationsOnBoot();
   updateNotifBadgeUI();
+  if (isCapacitorNative()) {
+    syncMobileScheduledNotifications(appData.timeline);
+  }
 
   if (isTauriEnv()) {
     await setupGlobalShortcut(() => {

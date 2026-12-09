@@ -868,19 +868,40 @@
           </div>
         </div>
 
-        <div class="p-3 bg-slate-50 border border-slate-200 rounded-sm flex items-center justify-between gap-2">
-          <div>
-            <div class="font-bold text-slate-700">
-              系统通知权限：
-              <span id="notifPermBadge" class="ml-1 px-1.5 py-0.5 font-bold rounded-sm bg-emerald-100 text-emerald-700">已就绪</span>
+        <div class="p-3 bg-slate-50 border border-slate-200 rounded-sm space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="font-bold text-slate-700">
+                系统与后台通知权限：
+                <span id="notifPermBadge" class="ml-1 px-1.5 py-0.5 font-bold rounded-sm bg-emerald-100 text-emerald-700">已就绪</span>
+              </div>
+              <div id="notifPermHintText" class="text-[11px] text-slate-500 mt-0.5">支持后台与锁屏状态下准点弹出系统横幅通知与提示音。</div>
             </div>
-            <div class="text-[11px] text-slate-500 mt-0.5">仅在日程所属日期当天到点时触发通知与提示音。</div>
+            <button
+              type="button"
+              onclick="requestSystemNotification()"
+              class="px-2.5 py-1.5 text-[11px] font-bold bg-white border border-[#1e293b] rounded-sm hover:bg-sky-50 whitespace-nowrap"
+            >检查 / 授权</button>
           </div>
-          <button
-            type="button"
-            onclick="requestSystemNotification()"
-            class="px-2.5 py-1.5 text-[11px] font-bold bg-white border border-[#1e293b] rounded-sm hover:bg-sky-50 whitespace-nowrap"
-          >检查 / 授权</button>
+
+          <!-- Android Exact Alarm & Background Battery Guidance (shown automatically on Android APK) -->
+          <div id="mobileBackgroundPermBox" class="hidden pt-2 border-t border-dashed border-slate-300 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="font-bold text-slate-700">
+                后台准点闹钟唤醒：
+                <span id="exactAlarmBadge" class="ml-1 px-1.5 py-0.5 font-bold rounded-sm bg-emerald-100 text-emerald-700">已开启</span>
+              </div>
+              <button
+                id="btnOpenExactAlarmSetting"
+                type="button"
+                onclick="handleOpenExactAlarmSettings()"
+                class="hidden px-2.5 py-1 text-[11px] font-extrabold bg-amber-50 text-amber-800 border border-amber-400 rounded-sm hover:bg-amber-100 whitespace-nowrap"
+              >去开启准点唤醒</button>
+            </div>
+            <div class="text-[11px] text-slate-500 leading-relaxed">
+              💡 <strong>国产安卓锁屏保活提示</strong>：若锁屏长时间息屏后未收到提醒，请在手机系统「设置 → 应用管理 → Matrix Note」中将<strong>省电策略设为“无限制”</strong>并开启<strong>允许自启动 / 锁屏通知</strong>。
+            </div>
+          </div>
         </div>
 
         <div class="flex flex-col sm:flex-row gap-2 pt-1">
